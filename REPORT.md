@@ -1,45 +1,37 @@
 # Báo cáo Day 19 · Active learning
 
-Giữ các đề mục và điền nội dung vào từng chỗ trống. Nếu chưa có dữ liệu, điền `N/A` và lý do. Giữ thông tin cá nhân ngoài báo cáo.
-
 ## 1. Dữ liệu
 
-- **Weight khởi tạo** …
-- **Số ảnh test và số box theo từng lớp** (`car`, `truck`, `pedestrian`) …
-- **Cách tôi chọn 20 ảnh vòng 0 và lý do** …
-- **Quy ước tôi tự thêm khi gán nhãn** (kèm ID ảnh nếu có) …
+- **Weight khởi tạo:** `yolo26n.pt` pretrained trên COCO.
+- **Bộ test:** 30 ảnh; 69 box `car`, 15 `truck`, 8 `pedestrian`.
+- **Chọn ảnh vòng 0:** dùng `python tools/al.py init --seed 42`; công cụ chọn 20 ảnh trải đều qua các đoạn ghi. Không có thay đổi danh sách sau khi chọn.
+- **Quy ước thêm:** không có quy ước riêng nào được ghi nhận; áp dụng [docs/GUIDELINE.md](docs/GUIDELINE.md).
 
 ## 2. Kết quả từng phase
 
-Dán bảng từ `results/summary.md` sau khi chạy `python3 tools/al.py summary`.
+| Model | Ảnh train | mAP50 | Precision | Recall | F1 | AP50 car | AP50 truck | AP50 pedestrian |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| baseline | 0 | 0.999 | 0.939 | 1.000 | 0.968 | 0.996 | 1.000 | 1.000 |
+| round0 | 20 | 0.838 | 0.835 | 0.772 | 0.802 | 0.939 | 0.699 | 0.876 |
+| round1 | 35 | 0.877 | 0.827 | 0.880 | 0.853 | 0.934 | 0.761 | 0.935 |
+| round2 | 50 | 0.911 | 0.828 | 0.891 | 0.859 | 0.965 | 0.809 | 0.959 |
 
-**AP50** đo chất lượng phát hiện của từng lớp ở ngưỡng [IoU](docs/GUIDELINE.md#2-cách-vẽ-box) 0,50. **mAP50** là trung bình AP50 của các lớp có nhãn trong bộ test. Dấu `–` nghĩa là chỉ số chưa xác định, chẳng hạn AP50 của một lớp không có nhãn test.
-
-…
+**Giới hạn đánh giá:** các box test ban đầu được YOLO26n gợi ý rồi người học rà và duyệt. Vì cùng model khởi tạo đã tham gia tạo nhãn test, các chỉ số trên không phải phép đo độc lập và có thể đánh giá quá lạc quan mức độ khớp với dữ liệu test.
 
 ## 3. Từng vòng active learning
 
-Dùng số ảnh trong `selections/roundN.txt` làm mẫu số. Lấy số box từ `labels/roundN.edits.json`. Nếu còn ảnh chưa duyệt, ghi lý do.
-
-| Vòng | Số ảnh đã duyệt / số ảnh được chọn | Số box giữ / chỉnh / đổi lớp / thêm / xóa | ID ảnh bất định tiêu biểu và vì sao model phân vân |
+| Vòng | Ảnh đã duyệt / ảnh chọn | Box giữ / chỉnh / đổi lớp / thêm / xóa | Ví dụ model phân vân |
 |---|---:|---|---|
-| round1 | … | … | … |
-| round2 | … | … | … |
-
-Nếu đã hoàn thành vòng 3, thêm một dòng vào bảng.
+| round1 | 15 / 15 | 62 / 0 / 0 / 0 / 1 | `d19_051.jpg`: hai box gần trùng cho cùng xe, model gợi ý cả `car` và `truck`; giữ một box `car`. |
+| round2 | 15 / 15 | 48 / 0 / 0 / 0 / 6 | `d19_129.jpg`: hai box gần trùng cho cùng xe, gợi ý `car` và `truck`; giữ `car` theo quyết định người học. |
 
 ## 4. Phân tích
 
-- **So sánh model sau train với baseline COCO** (dùng AP50 theo từng lớp nếu có) …
-- Lớp nào cải thiện nhiều nhất, lớp nào kém nhất và vì sao? …
-- **Lỗi theo ID ảnh** (một ví dụ bỏ sót và một ví dụ nhận nhầm nếu có, kèm giả thuyết cho từng lỗi) …
-- Ảnh model chọn khác gì so với ảnh tôi tự chọn ở vòng 0? …
+- **So sánh AP50:** mAP50 đo được tăng từ 0.838 ở round0 lên 0.911 ở round2. Từ round0 đến round2, AP50 tăng 0.026 cho `car`, 0.110 cho `truck` và 0.083 cho `pedestrian`. `truck` có mức tăng đo được lớn nhất nhưng AP50 cuối cùng thấp nhất (0.809). Do test được gán nhãn có hỗ trợ từ cùng YOLO26n, không thể kết luận chắc chắn mức tăng này phản ánh cải thiện tổng quát.
+- **Ví dụ lỗi round2:** `d19_024.jpg` có dự đoán `car` không khớp box test ở IoU 0.50; `d19_084.jpg` có box `car` test không được dự đoán khớp ở ngưỡng đó. Xem tọa độ trong `results/round2/test_predictions.csv`; nguyên nhân cụ thể chưa được xác định.
+- **Cách chọn ảnh:** round0 dùng seed 42 để trải đều ảnh qua các đoạn ghi; round1 và round2 do model chọn theo độ bất định. Không có danh sách thủ công riêng để so sánh trực tiếp với các vòng active learning.
 
-Tìm dự đoán theo ID trong `results/roundN/test_predictions.csv`. Trong `preview.jpg`, box xanh là nhãn test và box đỏ là dự đoán. CSV và preview chỉ hiện dự đoán có độ tin cậy từ 0,25. AP50 còn tính dự đoán dưới ngưỡng này.
+## 5. Giới hạn và bước tiếp theo
 
-Nếu `fn = 0` (bỏ sót) hoặc `fp = 0` (nhận nhầm) trong `metrics.json`, ghi `N/A` cho loại lỗi tương ứng, ví dụ `N/A (FP = 0)`.
-
-## 5. Giới hạn
-
-- Bộ test 30 ảnh từ ba đoạn ghi giới hạn cách tôi diễn giải kết quả như thế nào? …
-- Tôi dừng ở vòng nào, vì sao và sẽ làm gì nếu có thêm hai giờ? …
+- Bộ test chỉ có 30 ảnh từ ba đoạn ghi; thêm vào đó, nhãn test có hỗ trợ model, nên không dùng các chỉ số này như đánh giá độc lập.
+- Đã hoàn tất đến round2. Round3 là tùy chọn; hiện có 15 ảnh trong `selections/round3.txt` cùng nhãn gợi ý ở `prelabels/round3.xml`. Nếu tiếp tục, rà và duyệt các ảnh này rồi train round3.
